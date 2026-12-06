@@ -11,7 +11,7 @@ const CartSummary = () => {
   const discountInPercent: number =
     (cartProducts.totalDiscount * 100) / subTotal;
 
-  const deliveryFee: number = 15;
+  const deliveryFee: number = 0;
   const total: number = Number(
     (cartProducts.cartCost + deliveryFee).toFixed(2),
   );

@@ -1,5 +1,5 @@
 import { Button } from "@chakra-ui/react";
-import { getGuestCart, newSessionId } from "@/utils";
+import { getGuestCart } from "@/utils";
 import {
   useCreateCartItemMutation,
   useUpdateCartItemMutation,
@@ -7,10 +7,11 @@ import {
 import { useCreateCartMutation } from "@/app/services/cart";
 import type { IApiCartItem, IProduct } from "@/interfaces";
 import { onOpenCartDrawerAction } from "@/app/features/globalSlice";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { setCartFromServer } from "@/app/features/cartSlice";
 import { toaster } from "./toaster";
 import { FaCartPlus } from "react-icons/fa";
+import { selectUser } from "@/app/features/userSlice";
 
 interface IProps {
   product: IProduct;
@@ -19,6 +20,7 @@ interface IProps {
 
 const AddToCartButton = ({ product, quantity = 1 }: IProps) => {
   const dispatch = useDispatch();
+  const { user } = useSelector(selectUser);
   const [createCartItem] = useCreateCartItemMutation();
   const [updateCartItem] = useUpdateCartItemMutation();
   const [createCart] = useCreateCartMutation();
@@ -26,19 +28,17 @@ const AddToCartButton = ({ product, quantity = 1 }: IProps) => {
   const createCartItemHandler = async (cartId: number, quantity: number) => {
     try {
       const payload = {
-        data: {
-          product: product,
-          quantity,
-          price: product.price,
-          discount: product.discount,
-          cart: cartId,
-        },
+        product,
+        quantity,
+        price: product.price,
+        discount: product.discount,
+        cart: cartId,
       };
 
       const { data } = await createCartItem({
         body: payload,
       });
-      return data;
+      return { ...data.data, product };
     } catch (error) {
       console.error(error);
       return "failed to Create Cart Item";
@@ -46,7 +46,6 @@ const AddToCartButton = ({ product, quantity = 1 }: IProps) => {
   };
 
   const updateCartItemHandler = async (
-    cartId: number,
     cartItem: IApiCartItem,
     quantity: number,
   ) => {
@@ -54,20 +53,14 @@ const AddToCartButton = ({ product, quantity = 1 }: IProps) => {
       const newQuantity = quantity + cartItem.quantity;
 
       const payload = {
-        data: {
-          active: true,
-          product: cartItem.product,
-          quantity: newQuantity,
-          price: cartItem.price,
-          discount: cartItem.discount,
-          cart: cartId,
-        },
+        quantity: newQuantity,
       };
       const { data } = await updateCartItem({
         documentId: cartItem.documentId,
         body: payload,
       });
-      return data;
+
+      return { ...data.data, product };
     } catch (error) {
       console.error(error);
       return "failed to Update Cart Item";
@@ -78,25 +71,15 @@ const AddToCartButton = ({ product, quantity = 1 }: IProps) => {
     if (!product) return;
 
     try {
-      const cartData = await getGuestCart("");
+      const cartData = await getGuestCart(user?.cart?.documentId);
 
       if (!cartData) {
-        const guestSessionId = newSessionId();
-
-        const { data: newCart } = await createCart({
-          body: {
-            data: {
-              sessionId: guestSessionId,
-            },
-          },
-        });
-        const { data: newProduct } = await createCartItemHandler(
-          newCart.data.id,
+        const { data: newCart } = await createCart(user?.id);
+        const newCartItem = await createCartItemHandler(
+          newCart?.data?.id,
           quantity,
         );
-        console.log("newProduct: ", newProduct);
-        console.log([newProduct]);
-        dispatch(setCartFromServer([newProduct]));
+        dispatch(setCartFromServer([newCartItem]));
         dispatch(onOpenCartDrawerAction());
 
         return;
@@ -107,42 +90,32 @@ const AddToCartButton = ({ product, quantity = 1 }: IProps) => {
       );
 
       if (existCartItem) {
-        const { data } = await updateCartItemHandler(
-          cartData.id,
-          existCartItem,
-          quantity,
+        dispatch(onOpenCartDrawerAction());
+        const data = await updateCartItemHandler(existCartItem, quantity);
+
+        if (!data) return;
+
+        const newCartItems = cartData.cart_items.map((item: IApiCartItem) =>
+          item.product.documentId === product.documentId ? data : item,
         );
 
-        if (data) {
-          const newCartItems = cartData.cart_items.map((item: IApiCartItem) => {
-            if (item.product.documentId === product.documentId) {
-              return data;
-            }
-            return item;
-          });
+        dispatch(setCartFromServer(newCartItems));
 
-          dispatch(setCartFromServer(newCartItems));
-          dispatch(onOpenCartDrawerAction());
-
-          toaster.create({
-            title: "This Product is Added to Your Cart successfully",
-            type: "success",
-            duration: 2000,
-            closable: true,
-          });
-          return;
-        }
+        toaster.create({
+          title: "This Product is Added to Your Cart successfully",
+          type: "success",
+          duration: 2000,
+          closable: true,
+        });
         return;
       }
 
-      const { data: newProduct } = await createCartItemHandler(
-        cartData.id,
-        quantity,
-      );
-
-      cartData.cart_items.push(newProduct);
-      dispatch(setCartFromServer(cartData.cart_items));
       dispatch(onOpenCartDrawerAction());
+
+      const newCartItem = await createCartItemHandler(cartData.id, quantity);
+      const newCartItems = [...(cartData.cart_items ?? []), newCartItem];
+
+      dispatch(setCartFromServer(newCartItems));
 
       toaster.create({
         title: "This Product is Added to Your Cart successfully",

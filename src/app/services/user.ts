@@ -23,12 +23,13 @@ export const UsersApiSlice = createApi({
     getDashboardSingleUser: build.query({
       query: () => {
         return {
-          url: `users/me?populate=role&populate=avatar&populate=addresses&populate=cart`,
+          url: `users/me?populate=cart&populate=role&populate=avatar&populate=addresses`,
           headers: {
             Authorization: `Bearer ${CookieService.get("jwt")}`,
           },
         };
       },
+      
       providesTags: ["Users"],
     }),
     updateDashboardUser: build.mutation({

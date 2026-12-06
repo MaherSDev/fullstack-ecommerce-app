@@ -10,9 +10,9 @@ export const CartItemApiSlice = createApi({
     updateCartItem: build.mutation({
       query: ({ documentId, body }) => {
         return {
-          url: `cart-items/${documentId}?populate=product&populate=product.thumbnail`,
+          url: `cart-items/${documentId}`,
           method: "PUT",
-          body,
+          body: { data: body },
         };
       },
       invalidatesTags: ["CartItem", "Cart"],
@@ -20,9 +20,9 @@ export const CartItemApiSlice = createApi({
     createCartItem: build.mutation({
       query: ({ body }) => {
         return {
-          url: `cart-items?populate=product&populate=product.thumbnail`,
+          url: `cart-items`,
           method: "POST",
-          body,
+          body: { data: body },
         };
       },
       invalidatesTags: ["CartItem", "Cart"],

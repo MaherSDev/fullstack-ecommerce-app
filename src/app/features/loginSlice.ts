@@ -34,7 +34,7 @@ export const userLogin = createAsyncThunk<
   { rejectValue: string }
 >("login/userLogin", async (user, { rejectWithValue }) => {
   try {
-    const { data } = await axiosInstance.post("auth/local", user);
+    const { data } = await axiosInstance.post("auth/local?populate=avatar", user);
     return data;
   } catch (error: any) {
     return rejectWithValue(

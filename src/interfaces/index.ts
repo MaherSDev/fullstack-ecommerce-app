@@ -49,6 +49,7 @@ export interface IUserData {
   role: IRole;
   avatar: IThumbnail;
   addresses: IAddress[] | null;
+  cart: IApiCart | null;
   createdAt: string;
 }
 
@@ -128,13 +129,15 @@ export interface ICartItem {
   active: boolean;
 }
 export interface ICart {
-  data: ICartItem[];
+  cart_items: ICartItem[];
   cartCost: number;
   totalQuantity: number;
-	selectedQuantity: number;
+  selectedQuantity: number;
   totalDiscount: number;
 }
 export interface IApiCart {
+  id: string;
+  documentId: string;
   sessionId: string;
   user?: IUserData | null;
   cart_items: IApiCartItem[];

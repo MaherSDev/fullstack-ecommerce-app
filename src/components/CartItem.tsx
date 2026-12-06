@@ -42,7 +42,6 @@ const CartItem = ({ item, checkbox = true }: IProps) => {
     dispatch(removeCartItem(documentId));
     try {
       const res = await deleteCartItem(documentId);
-
       return res;
     } catch (error) {
       console.error(error);
@@ -51,12 +50,11 @@ const CartItem = ({ item, checkbox = true }: IProps) => {
 
   const quantityHandler = async (e: { value: string[] }) => {
     dispatch(changeCartItemQty({ documentId, quantity: parseInt(e.value[0]) }));
+    console.log(parseInt(e.value[0]));
     try {
       const res = await updateCartItem({
         documentId,
-        body: {
-          data: { quantity: parseInt(e.value[0]) },
-        },
+        body: { quantity: parseInt(e.value[0]) },
       });
 
       return res;
@@ -196,7 +194,7 @@ const CartItem = ({ item, checkbox = true }: IProps) => {
                 </Select.IndicatorGroup>
               </Select.Control>
               <Portal>
-                <Select.Positioner>
+                <Select.Positioner aria-hidden={undefined}>
                   <Select.Content alignContent={"right"}>
                     {optionsCollection.items.map((qty) => (
                       <Select.Item

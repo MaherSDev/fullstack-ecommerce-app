@@ -4,31 +4,20 @@ import type { ICart } from "@/interfaces";
 import CookieService from "@/services/CookieService";
 import uuid from "react-uuid";
 
-export const getGuestCart = async (documentId?: string) => {
-  const guestSessionId = CookieService.get("guest_session");
+export const logoutHandler = () => {
+  CookieService.remove("jwt");
+  window.location.reload();
+};
 
-  if (!guestSessionId && !documentId) return null;
+export const getGuestCart = async (documentId?: string) => {
+  const cookiesCartId = CookieService.get("guest_cart");
+  if (!cookiesCartId && !documentId) return null;
 
   try {
     const { data } = await axiosInstance.get(
-      documentId
-        ? `carts/${documentId}?populate=cart_items&populate=cart_items.product&populate=cart_items.product.thumbnail`
-        : "carts?populate=cart_items&populate=cart_items.product&populate=cart_items.product.thumbnail",
-      {
-        params: {
-          filters: {
-            sessionId: {
-              $eq: guestSessionId,
-            },
-          },
-        },
-      },
+      `carts/${documentId || cookiesCartId}?populate=cart_items&populate=cart_items.product&populate=cart_items.product.thumbnail`,
     );
     const cartData = data.data?.length ? data.data[0] : data.data;
-    const guestCartCookie = CookieService.get("guest_cart");
-
-    if (!guestCartCookie)
-      CookieService.set("guest_cart", cartData?.documentId || "");
     return cartData;
   } catch (error: any) {
     return error.response?.data?.message || "Failed to fetch cart";
@@ -41,31 +30,57 @@ export const newSessionId = () => {
   return `guest-${newUuid}`;
 };
 
+export const createGuestCart = async (userId?: string) => {
+  const guestSessionId = newSessionId();
+
+  const { data: newCart } = await axiosInstance.post("carts", {
+    data: {
+      sessionId: guestSessionId,
+      user: userId ?? undefined,
+    },
+  });
+  if (!userId) CookieService.set("guest_cart", newCart?.data?.documentId || "");
+  return newCart;
+};
+
 export const removeFromCart = (documentId: string, cartItems: ICart) => {
-  const productToRemove = cartItems.data.find(
+  const productToRemove = cartItems.cart_items.find(
     (cartItem) => cartItem.documentId === documentId,
   );
 
   if (productToRemove) {
     toaster.create({
-      title: "This Product is Removed From Your Cart successfully",
+      title: "Removed Successfully",
       type: "success",
       duration: 2000,
       closable: true,
     });
 
-    return {
-      data: cartItems.data.filter(
-        (cartItem) => cartItem.documentId !== documentId,
-      ),
-      cartCost: (cartItems.cartCost -= productToRemove.totalPrice),
+    const updatedCartItems = cartItems.cart_items.filter(
+      (cartItem) => cartItem.documentId !== documentId,
+    );
+
+    const totalDiscount =
+      cartItems.totalDiscount -
+      productToRemove.totalPrice * (productToRemove.discount / 100);
+    console.log("cartCost: ", cartItems.cartCost);
+    const cartCost =
+      cartItems.cartCost -
+      productToRemove.totalPrice * (1 - productToRemove.discount / 100);
+
+    const updatedCart = {
+      cart_items: updatedCartItems,
+      cartCost: productToRemove.active ? cartCost : cartItems.cartCost,
       totalQuantity: (cartItems.totalQuantity -= productToRemove.quantity),
       selectedQuantity: productToRemove.active
         ? (cartItems.selectedQuantity -= productToRemove.quantity)
         : cartItems.selectedQuantity,
-      totalDiscount: (cartItems.totalDiscount -=
-        productToRemove.totalPrice * (productToRemove.discount / 100)),
+      totalDiscount: productToRemove.active ? totalDiscount : cartItems.totalDiscount,
     };
+
+    console.log(updatedCart);
+
+    return updatedCart;
   }
 
   return cartItems;
@@ -75,7 +90,7 @@ export const updateCartItemQuantity = (
   updatedQuantity: number,
   cartItems: ICart,
 ) => {
-  const productToUpdate = cartItems.data.find(
+  const productToUpdate = cartItems.cart_items.find(
     (cartItem) => cartItem.documentId === documentId,
   );
 
@@ -87,7 +102,7 @@ export const updateCartItemQuantity = (
       closable: true,
     });
 
-    const updatedCartItems = cartItems.data.map((cartItem) => ({
+    const updatedCartItems = cartItems.cart_items.map((cartItem) => ({
       documentId: cartItem.documentId,
       product: cartItem.product,
       discount: cartItem.discount,
@@ -109,7 +124,7 @@ export const updateCartItemQuantity = (
     );
 
     return {
-      data: updatedCartItems,
+      cart_items: updatedCartItems,
       totalQuantity: updatedCartItems.reduce(
         (total, item) => total + item.quantity,
         0,
@@ -134,12 +149,12 @@ export const setActiveCartItem = (
   active: boolean,
   cartItems: ICart,
 ) => {
-  const cartItemToUpdate = cartItems.data.find(
+  const cartItemToUpdate = cartItems.cart_items.find(
     (cartItem) => cartItem.documentId === documentId,
   );
 
   if (cartItemToUpdate) {
-    const updatedCartItems = cartItems.data.map((cartItem) => ({
+    const updatedCartItems = cartItems.cart_items.map((cartItem) => ({
       documentId: cartItem.documentId,
       product: cartItem.product,
       discount: cartItem.discount,
@@ -155,7 +170,7 @@ export const setActiveCartItem = (
     );
 
     return {
-      data: updatedCartItems,
+      cart_items: updatedCartItems,
       totalQuantity: cartItems.totalQuantity,
       selectedQuantity: updatedCartItems.reduce(
         (total, item) => (!item.active ? total : total + item.quantity),

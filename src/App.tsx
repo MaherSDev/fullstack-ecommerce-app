@@ -25,8 +25,8 @@ function App() {
         </Route>
 
         {/** Routes Require Login ( Access Token) */}
-        <Route path="/admin" element={<ProtectedRoute />}>
-          <Route element={<AdminLayout />}>
+        <Route element={<ProtectedRoute />}>
+          <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<Dashboard />} />
             {[...SidebarContent.topMenu, ...SidebarContent.bottomMenu].map(
               ({ path, page }, key) => (

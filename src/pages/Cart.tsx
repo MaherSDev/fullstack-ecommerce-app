@@ -28,32 +28,34 @@ const Cart = () => {
     const isSelectedAll =
       cartProducts.selectedQuantity === cartProducts.totalQuantity;
 
-    cartProducts.data.map(async (item) => {
-      dispatch(
-        activeCartItem({ documentId: item.documentId, active: !isSelectedAll }),
-      );
-
-      try {
-        const res = await updateCartItem({
-          documentId: item.documentId,
-          body: {
-            data: { active: !isSelectedAll },
-          },
-        });
-        return res;
-      } catch (error) {
-        console.error(error);
-      }
-    });
+    Promise.all(
+      cartProducts.cart_items.map(async (item) => {
+        dispatch(
+          activeCartItem({ documentId: item.documentId, active: !isSelectedAll }),
+        );
+  
+        try {
+          const res = await updateCartItem({
+            documentId: item.documentId,
+            body: {
+              data: { active: !isSelectedAll },
+            },
+          });
+          return res;
+        } catch (error) {
+          console.error(error);
+        }
+      })
+    )
     console.log("finished");
   };
 
-  const sortListBy = [...cartProducts.data].sort(
+  const sortListBy = [...cartProducts.cart_items].sort(
     (a, b) => Number(b.active) - Number(a.active),
   );
 
   // Empty cart state
-  if (cartProducts.data.length === 0) {
+  if (cartProducts.cart_items.length === 0) {
     return (
       <Box textAlign="center" mt={20}>
         <Heading fontSize="2xl">Your Cart is empty</Heading>
@@ -174,7 +176,7 @@ const Cart = () => {
           </VStack>
           {(sortBy === "selected"
             ? [...sortListBy]
-            : [...cartProducts.data]
+            : [...cartProducts.cart_items]
           ).map((item: ICartItem) => (
             <CartItem key={item.documentId} item={item} />
           ))}

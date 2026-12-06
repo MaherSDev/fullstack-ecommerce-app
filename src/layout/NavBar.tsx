@@ -1,10 +1,7 @@
 import {
-  Box,
   Flex,
-  Button,
   Stack,
   Avatar,
-  Center,
   Menu,
   Portal,
   HStack,
@@ -13,16 +10,22 @@ import {
   Float,
   IconButton,
   Text,
+  VStack,
+  Link,
 } from "@chakra-ui/react";
-import { useColorMode } from "../components/ui/color-mode";
-import { FiMoon, FiSun } from "react-icons/fi";
-import { FaShoppingCart } from "react-icons/fa";
-import { Link as RouterLink, type LinkProps } from "react-router-dom";
+import { ColorModeButton } from "../components/ui/color-mode";
+import { FaShoppingCart, FaUser } from "react-icons/fa";
+import {
+  Link as RouterLink,
+  useLocation,
+  type LinkProps,
+} from "react-router-dom";
 import type { ForwardRefExoticComponent, RefAttributes } from "react";
-import CookieService from "@/services/CookieService";
 import { selectCart } from "@/app/features/cartSlice";
 import { useDispatch, useSelector } from "react-redux";
 import { onOpenCartDrawerAction } from "@/app/features/globalSlice";
+import { selectUser } from "@/app/features/userSlice";
+import { logoutHandler } from "@/utils";
 
 interface IProps {
   children:
@@ -32,30 +35,32 @@ interface IProps {
 
 export default function Navbar() {
   const dispatch = useDispatch();
+  const { pathname } = useLocation();
   const { cartProducts } = useSelector(selectCart);
-  const { colorMode, toggleColorMode } = useColorMode();
-  const token = CookieService.get("jwt");
+  const { user } = useSelector(selectUser);
   const Links = ["Products"];
 
-  const NavLink = ({ children }: IProps) => (
-    <RouterLink to={`/${children}`.toLowerCase()} replace>
-      <Text
+  const NavLink = ({ children }: IProps) => {
+    console.log(pathname === `/${children}`.toLowerCase());
+    const isActive = pathname === `/${children}`.toLowerCase();
+    return (
+      <Link
+        asChild
         fontWeight={"medium"}
         rounded={"md"}
         outline="none"
         _hover={{
           textDecoration: "none",
-          color: { base: "blue.500", _dark: "blue.500" },
+          color: "primary",
         }}
+        aria-current={isActive ? "page" : undefined}
+        _currentPage={{ color: "primary" }}
       >
-        {children.toString()}
-      </Text>
-    </RouterLink>
-  );
-
-  const logoutHandler = () => {
-    CookieService.remove("jwt");
-    window.location.reload();
+        <RouterLink to={`/${children}`.toLowerCase()}>
+          {children.toString()}
+        </RouterLink>
+      </Link>
+    );
   };
 
   const onOpen = () => {
@@ -83,66 +88,98 @@ export default function Navbar() {
           ))}
         </HStack>
       </Flex>
-
       <Flex align="center">
-        <Stack direction="row" gap="6" align="center">
+        <Stack direction="row" gap="6" h="2.5rem" alignItems={"center"}>
           {/* Dark Mode */}
-          <Button onClick={toggleColorMode} size="sm">
-            {colorMode === "light" ? <FiMoon /> : <FiSun />}
-          </Button>
-          <IconButton
-            onClick={onOpen}
-            position={"relative"}
-            cursor={"pointer"}
-            unstyled
-          >
-            <FaShoppingCart size={"1.8rem"} />
-            {cartProducts.totalQuantity ? (
-              <Float
-                right={`-${cartProducts.totalQuantity >= 10 ? cartProducts.totalQuantity.toString().length * 3 : 5}px`}
-              >
-                <Circle
-                  minH="6"
-                  minW="6"
-                  w={`${cartProducts.totalQuantity >= 10 ? cartProducts.totalQuantity.toString().length * 12 : 24}px`}
-                  bg="primary"
-                  color="white"
-                >
-                  {cartProducts.totalQuantity}
-                </Circle>
-              </Float>
-            ) : (
-              ""
-            )}
-          </IconButton>
-
-          {token ? (
+          <Flex h="1.5rem" justifyContent={"center"} gap="6">
+            <ColorModeButton
+              unstyled
+              rounded="full"
+              _hover={{ color: "primary" }}
+            />
+            <IconButton
+              onClick={onOpen}
+              position={"relative"}
+              cursor={"pointer"}
+              transition={"all ease-in-out .2s"}
+              unstyled
+              _hover={{ color: "primary" }}
+            >
+              <FaShoppingCart size={"1.5rem"} />
+              {cartProducts.totalQuantity ? (
+                <Float right={0}>
+                  <Circle
+                    minH="20px"
+                    minW="20px"
+                    lineHeight={"20px"}
+                    w={`${cartProducts.totalQuantity >= 10 ? cartProducts.totalQuantity.toString().length * 12 : 20}px`}
+                    bg="primary"
+                    color="white"
+                  >
+                    {cartProducts.totalQuantity}
+                  </Circle>
+                </Float>
+              ) : (
+                ""
+              )}
+            </IconButton>
+          </Flex>
+          {!user ? (
+            <IconButton
+              cursor={"pointer"}
+              transition={"all ease-in-out .2s"}
+              w="2.5rem"
+              unstyled
+              _hover={{ color: "primary" }}
+            >
+              <RouterLink to={"/login"}>
+                <FaUser size={"1.5rem"} />
+                {/* Login */}
+              </RouterLink>
+            </IconButton>
+          ) : (
             <Menu.Root>
-              <Menu.Trigger asChild>
-                <Button rounded="full" variant="ghost" minW="0">
+              <Menu.Trigger asChild h={"auto"}>
+                <IconButton outline="none" px={0} unstyled cursor={"pointer"}>
                   <Avatar.Root size="sm">
-                    <Avatar.Image src="https://api.dicebear.com/9.x/toon-head/svg?seed=Maria" />
-                    <Avatar.Fallback name="Username" />
+                    {user?.avatar ? (
+                      <Avatar.Image
+                        src={`${import.meta.env.VITE_SERVER_URL}${user?.avatar?.url}`}
+                        alt={user.avatar?.alternativeText}
+                      />
+                    ) : (
+                      <Avatar.Fallback name={user?.fullName} />
+                    )}
                   </Avatar.Root>
-                </Button>
+                </IconButton>
               </Menu.Trigger>
 
               <Portal>
                 <Menu.Positioner>
-                  <Menu.Content>
-                    <Center py="4">
-                      <Avatar.Root size="sm">
-                        <Avatar.Image src="https://api.dicebear.com/9.x/toon-head/svg?seed=Maria" />
-                        <Avatar.Fallback name="Username" />
-                      </Avatar.Root>
-                    </Center>
-
-                    <Center pb="3">
-                      <Box fontSize="sm" fontWeight="medium">
-                        Username
-                      </Box>
-                    </Center>
-
+                  <Menu.Content minW={"200px"}>
+                    <Menu.Item value="userData" justifyContent={"uset"}>
+                      <HStack py={1}>
+                        <Avatar.Root boxSize="80px">
+                          <Avatar.Image
+                            src={`${import.meta.env.VITE_SERVER_URL}${user?.avatar?.url}`}
+                          />
+                          <Avatar.Fallback name={user?.fullName} />
+                        </Avatar.Root>
+                        <VStack align={"left"} textAlign={"left"}>
+                          <Text>{user?.fullName}</Text>
+                          <Text
+                            color="fg.muted"
+                            textStyle="sm"
+                            maxInlineSize={"160px"}
+                            overflow={"hidden"}
+                            textOverflow={"ellipsis"}
+                            whiteSpace={"nowrap"}
+                          >
+                            {user?.email}
+                          </Text>
+                        </VStack>
+                      </HStack>
+                    </Menu.Item>
                     <Menu.Separator />
 
                     <Menu.Item value="account">My Account</Menu.Item>
@@ -160,10 +197,6 @@ export default function Navbar() {
                 </Menu.Positioner>
               </Portal>
             </Menu.Root>
-          ) : (
-            <RouterLink to={"/login"} replace>
-              Login
-            </RouterLink>
           )}
           {/* ✅ NEW MENU API */}
         </Stack>

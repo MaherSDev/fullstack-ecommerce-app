@@ -19,21 +19,35 @@ import { FiEye, FiEyeOff } from "react-icons/fi";
 import { userLogin } from "../app/features/loginSlice";
 import { useAppDispatch } from "../hooks/index";
 import { useLocation, useNavigate } from "react-router-dom";
-import type { LoginFormFields } from "@/interfaces";
+import type { IApiCartItem, LoginFormFields } from "@/interfaces";
 import { BsArrowLeft } from "react-icons/bs";
+import axiosInstance from "@/api/axios.config";
+import CookieService from "@/services/CookieService";
+import {
+  useCreateCartMutation,
+  useGetUserCartQuery,
+  useUpdateUserCartMutation,
+} from "@/app/services/cart";
+import { useUpdateCartItemMutation } from "@/app/services/cartItem";
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [showPassword, setShowPassword] = useState<boolean>(false);
   const dispatch = useAppDispatch();
+  const [showPassword, setShowPassword] = useState<boolean>(false);
 
+  const cookiesCartId = CookieService.get("guest_cart");
+  const [createCart] = useCreateCartMutation();
+  const [updateUserCart] = useUpdateUserCartMutation();
+  const { data: guestCart } = useGetUserCartQuery(cookiesCartId, {
+    skip: !cookiesCartId,
+  });
+  const [updateCartItem] = useUpdateCartItemMutation();
   const goBack = () => navigate("/");
   const {
     register,
     handleSubmit,
     setValue,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormFields>({
     defaultValues: {
@@ -48,6 +62,70 @@ export default function LoginPage() {
     const res = await dispatch(userLogin(data));
     if (userLogin.fulfilled.match(res)) {
       const data = res.payload;
+      const { data: user } = await axiosInstance.get(
+        "users/me?populate=cart&populate=cart.cart_items&populate=cart.cart_items.product",
+        {
+          headers: { Authorization: `Bearer ${data.jwt}` },
+        },
+      );
+
+      //  if there is cookiesCartId and user has a cart, get the cart data and set it to the user cart and remove the guest cart and session
+      if (cookiesCartId && user?.cart) {
+        const updatedCartItems = [
+          ...user.cart.cart_items,
+          ...guestCart.data.cart_items,
+        ];
+        if (updatedCartItems.length) {
+          const newItems: IApiCartItem[] = updatedCartItems.reduce(
+            (acc, curr) => {
+              const existingProduct = acc.find(
+                (item: IApiCartItem) =>
+                  item.product?.documentId === curr.product?.documentId,
+              );
+              if (existingProduct) {
+                updateCartItem({
+                  documentId: existingProduct.documentId,
+                  body: {
+                    quantity: Number(existingProduct.quantity + curr.quantity),
+                  },
+                });
+              } else {
+                acc.push({ ...curr });
+              }
+              return acc;
+            },
+            [] as typeof updatedCartItems,
+          );
+
+          await updateUserCart({
+            documentId: user?.cart.documentId,
+            body: {
+              cart_items: newItems,
+            },
+          });
+        }
+
+        await axiosInstance.delete(`carts/${cookiesCartId}`, {
+          headers: { Authorization: `Bearer ${data.jwt}` },
+        });
+      }
+
+      //  if there is cookiesCartId and user hasn't a cart, set the cookiesCartId to the user cart and remove the guest cart and session
+      if (cookiesCartId && !user?.cart) {
+        await updateUserCart({
+          documentId: cookiesCartId,
+          body: { user: user.id },
+        });
+      }
+
+      //  if no cookiesCartId and user hasn't a cart, create a new cart and set it to the user cart and remove the guest cart and session
+      if (!cookiesCartId && !user?.cart) {
+        await createCart(user?.id);
+      }
+
+      CookieService.remove("guest_session");
+      CookieService.remove("guest_cart");
+
       const from = location.state?.from || "/";
       navigate(from, { replace: true });
     }
@@ -131,7 +209,6 @@ export default function LoginPage() {
             {/* CHECKBOX */}
             <Flex justify="space-between" align="center">
               <Checkbox.Root
-                checked={watch("remember")}
                 onCheckedChange={(e) => setValue("remember", !!e.checked)}
               >
                 <Checkbox.HiddenInput />

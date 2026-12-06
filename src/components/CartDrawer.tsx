@@ -21,10 +21,12 @@ import CookieService from "@/services/CookieService";
 import { useResetUserCartMutation } from "@/app/services/cart";
 import { useDeleteCartItemMutation } from "@/app/services/cartItem";
 import CartItem from "./CartItem";
+import { selectUser } from "@/app/features/userSlice";
 
 export const CartDrawer = () => {
   const { isOpenCartDrawer } = useSelector(selectGlobal);
   const { cartProducts } = useSelector(selectCart);
+  const { user } = useSelector(selectUser);
   const dispatch = useDispatch();
 
   const [resetCart] = useResetUserCartMutation();
@@ -36,7 +38,7 @@ export const CartDrawer = () => {
 
   const removeAllCartItemsHandler = async () => {
     try {
-      const emptyCart = cartProducts.data.forEach(async (item) => {
+      const emptyCart = cartProducts.cart_items.forEach(async (item) => {
         await deleteCartItem(item.documentId);
       });
       console.log(emptyCart);
@@ -52,7 +54,9 @@ export const CartDrawer = () => {
 
     try {
       await removeAllCartItemsHandler();
-      const { data } = await resetCart(cartId);
+      const { data } = await resetCart(
+        user?.cart?.documentId ? user?.cart?.documentId : cartId,
+      );
 
       if (!data.data?.cart_items.length) dispatch(clearCart());
     } catch (error) {
@@ -77,7 +81,7 @@ export const CartDrawer = () => {
                 Your Cart
               </Drawer.Title>
             </Drawer.Header>
-            {cartProducts.data.length === 0 ? (
+            {cartProducts.cart_items.length === 0 ? (
               <Box textAlign="center" mt={20}>
                 <Heading fontSize="xl">Your Cart is empty</Heading>
 
@@ -107,7 +111,7 @@ export const CartDrawer = () => {
             ) : (
               <>
                 <Drawer.Body spaceY={1} px={2}>
-                  {cartProducts.data.map((product) => (
+                  {cartProducts.cart_items.map((product) => (
                     <CartItem
                       key={product.documentId}
                       item={product}

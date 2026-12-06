@@ -2,6 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import loginSlice from "./features/loginSlice";
 import cartSlice from "./features/cartSlice";
 import globalSlice from "./features/globalSlice";
+import userSlice from "./features/userSlice";
 import { ProductsApiSlice } from "./services/products";
 import { CategoriesApiSlice } from "./services/categories";
 import { MediaApiSlice } from "./services/media";
@@ -15,7 +16,7 @@ export const store = configureStore({
     cart: cartSlice,
     login: loginSlice,
     global: globalSlice,
-
+		user: userSlice,
     [UsersApiSlice.reducerPath]: UsersApiSlice.reducer,
     [ProductsApiSlice.reducerPath]: ProductsApiSlice.reducer,
     [CategoriesApiSlice.reducerPath]: CategoriesApiSlice.reducer,

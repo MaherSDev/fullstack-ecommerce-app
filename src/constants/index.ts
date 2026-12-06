@@ -1,5 +1,5 @@
 export const defaultCartData = {
-  data: [],
+  cart_items: [],
   cartCost: 0,
   totalQuantity: 0,
   selectedQuantity: 0,

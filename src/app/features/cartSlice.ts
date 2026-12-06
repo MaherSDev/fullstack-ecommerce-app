@@ -31,7 +31,7 @@ const cartSlice = createSlice({
       );
 
       state.cartProducts = {
-        data: cartItems.map((cartItem) => ({
+        cart_items: cartItems.map((cartItem) => ({
           documentId: cartItem.documentId,
           product: cartItem.product,
           quantity: cartItem.quantity,
